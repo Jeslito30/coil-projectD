@@ -253,7 +253,7 @@ The server-side Szczecin simulator was stopped at `19:51:25Z`; Mati remained act
 
 Evidence: [combined verification](vpn-break-szczecin-2026-11-25/log-alert-verification.json), [raw simulator log](vpn-break-szczecin-2026-11-25/vpn-break-laptop.jsonl), [alert transitions](vpn-break-szczecin-2026-11-25/alert-transitions.jsonl), [strict sequence analysis](vpn-break-szczecin-2026-11-25/sequence-analysis.json), [restoration and handshakes](vpn-break-szczecin-2026-11-25/server-simulator-restore-and-handshakes.log) and [final stable health](vpn-break-szczecin-2026-11-25/final-stable-health.log).
 
-Absence of duplicates in InfluxDB does not prove that QoS 1 produced no duplicate before storage. The Mati-side physical interruption remains a separate Jeslito action. For a future server-side retest, use an agreed maintenance window and `04-vpn-break-test.sh wg0`; do not substitute that script for the completed laptop procedure above.
+Absence of duplicates in InfluxDB does not prove that QoS 1 produced no duplicate before storage. The Mati-side physical interruption was documented separately by the PH team with screenshots in `vpn-drop/mati/`. For a future server-side retest, use an agreed maintenance window and `04-vpn-break-test.sh wg0`; do not substitute that script for the completed laptop procedure above.
 
 ## 9. `delay_ms` analysis — completed
 
@@ -306,7 +306,7 @@ These values are Telegraf processing time minus source timestamps, not ping. Neg
 | WireGuard | `wg show`, handshake, and application connectivity | **Darek's laptop activated; real MQTT TLS path, interruption, recovery and fresh handshake verified.** VPN handshakes observed on 25 Nov (CET): Jeslito `.10` 12:57, qwerty `.12` 16:41, Mykyta `.21` 17:15, Darek `.22` 21:07 — server `latest-handshakes` joined with the raw `allowed-ips` key mapping (`wg-peer-mapping-2026-11-25.txt`). |
 | B2 restore | exit code 0, snapshot, timing, functional test | **Isolated functional PASS with intervention:** RTO 264 s, active phase 27 s, new ingestion verified. Fresh-VM/no-intervention retest and source credential/history follow-up remain open. |
 | Alert 2 — missing data | API log, alert, and recovery | Complete for a stopped simulator and for the physical Szczecin laptop VPN interruption |
-| VPN interruption | interruption log, alert, new handshake | **Szczecin PASS 25 Nov:** 180.299 s break, 3 Alert 2, queue drain, 30 sequential InfluxDB rows/sensor. Mati side remains open. |
+| VPN interruption | interruption log, alert, new handshake | **Szczecin PASS 25 Nov:** 180.299 s break, 3 Alert 2, queue drain, 30 sequential InfluxDB rows/sensor. Mati side: screenshots in `vpn-drop/mati/` (no raw log). |
 | `delay_ms` | raw export, CSV, report, chart, and time window | Local baseline and real Szczecin VPN path complete; negative clock-diagnostic values retained. Mati production path reported separately |
 | Dashboard and Grafana | screenshots/recording of the working system | Complete; screenshots and recordings under `browser/` |
 | Security remediation | running versions, health, reconnections, file modes, direct broker tests | Standalone verified at `cacdbcb`: Grafana 12.1.10, Mosquitto 2.0.23; client-ID spoof and 1 MB packet rejection passed (`broker-live-security-cacdbcb.log`); production not independently verified |
