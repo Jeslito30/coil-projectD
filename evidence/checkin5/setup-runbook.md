@@ -28,14 +28,15 @@ The running standalone stack uses **new secrets and WireGuard keys** and an inde
 
 - a new Ubuntu/Debian server with working root SSH access;
 - a second terminal session to confirm that the firewall does not lock out SSH;
-- Jeslito's root access to Contabo, where `/etc/projectd/backup.env` is stored;
+- Jeslito's root access to Contabo, where `/etc/projectd/backup.env` and `/etc/projectd/restic.env` (repository, password and B2 keys) are stored;
+- a recovery path that does not depend on SSH: the provider's VNC console and a **tested** local root password (verified for this VPS on 25 Nov: noVNC reaches the login prompt);
 - access to the B2 bucket and the restic password;
 - the new server address and a working SSH key;
 - the project repository, including the deployment and backup READMEs.
 
 ## 2. Copy setup scripts to the new server
 
-From the prepared setup directory in Git Bash:
+From the operator's prepared setup directory in Git Bash (on Windows; it holds the `server/*.sh` helper scripts and is **not** part of this repository; on Linux/macOS the same commands work in any shell):
 
 ```bash
 NEW_SERVER='root@NEW_SERVER_ADDRESS'
@@ -71,6 +72,8 @@ The script:
 
 Published Docker container ports can bypass UFW. After starting services, inspect `docker ps`, `ss -lntup`, and actual external reachability. The repository test `tests/security/firewall-netns-test.sh` requires `socat` and `iproute2`.
 
+> **If SSH will be restricted to the VPN** (task 10, "only the WireGuard port open"), keep this order: bring up WireGuard (section 4) and connect a client; open a second session with `ssh root@10.66.0.1`; log in once through the VNC console with the root password; only then add `ufw allow in on wg0 to any port 22 proto tcp` and delete the public `22/tcp` rules (IPv4 and IPv6). Roll back from the console with `ufw allow 22/tcp`. Until this is done and an external scan is recorded, public key-only SSH is a documented exception.
+
 ## 4. Install Docker and WireGuard
 
 ```bash
@@ -93,7 +96,7 @@ After a server reboot, Docker should start after `wg-quick@wg0` through `deploym
 
 ## 5. Transfer restic/B2 credentials securely from Contabo
 
-The source files are `/etc/projectd/backup.env` and the credentials file named by its `BACKUP_ENV` setting **on Contabo**. In the delivered configuration that target is `/etc/projectd/restic.env`. Jeslito has root access there. Do not substitute addresses found in `known_hosts` or terminal history for Contabo. `bilewski.am.szczecin.pl:40071` is not a Project D server.
+The source files are `/etc/projectd/backup.env` and the credentials file named by its `BACKUP_ENV` setting **on Contabo**. In the delivered configuration that target is `/etc/projectd/restic.env`. Jeslito has root access there. Do not substitute addresses found in `known_hosts` or terminal history for Contabo.
 
 **Status on 25 November:** both files are present, root-owned and mode `600`. Variable-name inspection confirmed that `restic.env` contains `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `B2_ACCOUNT_ID` and `B2_ACCOUNT_KEY`. No values were printed or copied into evidence.
 
@@ -153,6 +156,17 @@ For Check-in 5, retain:
 
 `restic restore` alone proves file recovery, not a working application. The isolated functional drill on 25 November additionally verified InfluxDB, Grafana, Mosquitto and new ingestion. RTO from restic start to final check was **264 seconds**, including diagnosis between stages; the active functional phase was **27 seconds**. It was **not a no-intervention clean pass**: the restored `.env` did not match the restored Mosquitto hashes for the test sensor or Telegraf, so only an isolated password-file copy was realigned for the pipeline test. Historical observations were present for both cities, but their newest timestamps did not establish freshness at the 24 November 22:00 local backup boundary. See [the complete restore record](../../tests/restore/restore-log.md) and [functional evidence](functional-restore-2026-11-25/functional-result.txt). The fresh-VM/no-intervention protocol remains open.
 
+**Known issue — credential check (owner: Darek; status 29 Nov).** The drill's comparison used Python's `crypt` module, which cannot verify Mosquitto hashes: `$7$` is Mosquitto's PBKDF2-HMAC-SHA512 format and `$6$` is Mosquitto's own salted SHA-512, not glibc sha512-crypt. Against files written by `mosquitto_passwd`, `crypt` returns a mismatch even for the correct password, so the reported mismatch is **probably a false negative of the checker**, not proof that the backup is inconsistent. The realignment was applied before the original hashes were tried against the broker. Fix step for every future restore, before any realignment:
+
+```bash
+# prints account: MATCH / MISMATCH / UNSUPPORTED only, never passwords or hashes
+python3 tests/restore/check_mosquitto_passwd.py \
+  --passwd <restored>/docker/mosquitto/config/passwd \
+  --env <restored .env> [--env <restored mqtt-passwords.env>]
+```
+
+Only a `MISMATCH` from this checker, or a refused MQTT login with the restored credentials, justifies realignment; record it as an intervention.
+
 ## 7. Start the restored configuration and services — fresh isolated VM only
 
 > **WARNING — never run the WireGuard installation below on the current standalone server or another host with an active team VPN.** The restored `wg0.conf` contains Contabo's production server private key. Installing it into `/etc/wireguard/wg0.conf` would replace the standalone server's working key, invalidate its existing peer configuration and can cut off the whole team. The functional restore drill must use a separate Compose project name, **no published ports and no WireGuard activation**. The running standalone stack and `/etc/wireguard` must remain untouched.
@@ -165,9 +179,9 @@ systemctl enable --now wg-quick@wg0
 wg show wg0
 ```
 
-For the standalone functional drill, leave `/etc/wireguard` unchanged and use the separate isolated-Compose procedure instead. Locate the restored project directory and follow its deployment and backup READMEs. Do not blindly start every Compose file: inspect variables, volumes, ports, Compose project name, and network names first. Before changing a running Contabo stack, use read-only `deployment/contabo/reconcile_check.py`.
+For the standalone functional drill, leave `/etc/wireguard` unchanged and use the isolated-Compose procedure below. The 25 Nov drill followed these stages (see [drill log](functional-restore-2026-11-25/functional-drill.log)): (1) `restic restore` into `/srv/projectd-restore` with mode `700 root:root`; (2) select the restored deployment's Compose file under `extra/opt/COIL_Checkin2_Contabo_Starter/`; (3) run it as project `projectd-restore-drill` with an override that removes every published port and starts no WireGuard; (4) native `influx restore --full` from the restored InfluxDB archive; (5) copy the restored Grafana and Mosquitto data into the drill volumes; (6) start Mosquitto, Telegraf and Grafana; (7) checks: Grafana `/api/health`, dashboard and alert-rule inventory, newest reading per city, one new reading through MQTT TLS → Telegraf → InfluxDB; (8) `docker compose -p projectd-restore-drill down -v --remove-orphans` and `rm -rf /srv/projectd-restore`. **The operator script that ran these stages is not yet in the repository**; until it is added, a new operator must rebuild it from this list and the log. Locate the restored project directory and follow its deployment and backup READMEs. Do not blindly start every Compose file: inspect variables, volumes, ports, Compose project name, and network names first. Before changing a running Contabo stack, use read-only `deployment/contabo/reconcile_check.py`.
 
-Minimum standalone validation:
+Minimum standalone validation (run on the server: `127.0.0.1:13000` and `:18088` are the loopback ports; team members use `10.66.0.1:3000` and `:8088` through the VPN):
 
 ```bash
 cd /opt/coil-projectD/deployment/contabo
@@ -309,7 +323,7 @@ These values are Telegraf processing time minus source timestamps, not ping. Neg
 - Contabo firewall and public Coolify/Supabase exposure are **reported risks requiring owner verification**, not findings independently verified in this session. Record the observed configuration and remediation in the security report.
 - Peer evaluation: document task assignments, deadlines, responses, and missing responses on Discord without speculating about motivation.
 
-## 12. Production and repository update — 24 November 2026
+## 12. Production and repository update — 24–25 November 2026
 
 - PR #3 was merged into `origin/main` as `a30a9d4`.
 - The broker fix, audit report, remediation update and matrix update were published on the fork's `szczecin-wol-vpn` branch in commits `0064e93`, `36bb841`, `27d2eb0` and `6d6bcd8`. These later commits were not in `origin/main` when checked.
