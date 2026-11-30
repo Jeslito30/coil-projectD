@@ -1,0 +1,28 @@
+VPN-only SSH precheck — 30 Nov 2026, Europe/Warsaw
+
+Command: Test-NetConnection -ComputerName 10.66.0.1 -Port 22
+Observed:
+  RemoteAddress: 10.66.0.1
+  RemotePort: 22
+  TcpTestSucceeded: False
+  SourceAddress: 192.168.3.99
+
+A follow-up read-only check of WireGuard services and network adapters returned no active tunnel.
+
+The prepared activation script was invoked through an elevated Start-Process request. The elevated process returned exit code -196608; no tunnel service appeared, and a logging wrapper did not create its log. Automatic activation therefore did not complete. Manual "Run as administrator" execution remains required; the activation failure is not attributed to WireGuard itself without a script log.
+
+Conclusion: this was not a successful SSH authentication test. The connection used the LAN source address, not a verified WireGuard route. Public key-only SSH must remain enabled until the tunnel is active, a second SSH login over 10.66.0.1 succeeds, VNC recovery is available, and an external retest confirms the intended exposure. No firewall setting was changed.
+
+
+Update after manual WireGuard activation (approximately 22:17 CET):
+
+- The darek-laptop tunnel is active with address 10.66.0.22/32; a recent handshake and traffic were visible.
+- Test-NetConnection 10.66.0.1 -Port 22: TcpTestSucceeded=True, SourceAddress=10.66.0.22.
+- The SSH ED25519 host key obtained through 10.66.0.1 exactly matches the already known host key for the standalone public address.
+- Grafana http://10.66.0.1:3000/api/health returned database=ok and version=12.1.10.
+- Team Dashboard http://10.66.0.1:8088/healthz returned ok.
+- SSH with the verified host key reached authentication and returned Permission denied (publickey), because no user key was available in an SSH agent. This confirms TCP reachability but is not a successful second administrative login.
+
+Current conclusion: the VPN network path and application health are verified. Do not remove public SSH until the user completes a real key-based root login over 10.66.0.1 in a second session. No firewall setting was changed.
+
+Redacted active-tunnel screenshot: vpn-active-darek-2026-11-30.png. The public endpoint was replaced with <standalone-server>; public keys and non-secret tunnel state remain visible.

@@ -1,0 +1,23 @@
+# External Nmap 7.99 scan, 30 Nov 2026 21:50 CET; only the public server address is redacted.
+# Command: nmap -Pn -sT -p 22,1883,3000,8000,8080,8086,8088,8883 -T4 --max-retries 2 --reason <standalone-server>
+Nmap scan report for <standalone-server>
+Host is up, received user-set.
+
+PORT     STATE    SERVICE     REASON
+22/tcp   filtered ssh         no-response
+1883/tcp filtered mqtt        no-response
+3000/tcp filtered ppp         no-response
+8000/tcp filtered http-alt    no-response
+8080/tcp filtered http-proxy  no-response
+8086/tcp filtered d-s-n       no-response
+8088/tcp filtered radan-http  no-response
+8883/tcp filtered secure-mqtt no-response
+
+# Nmap done: 1 IP address scanned in 7.08 seconds.
+
+Independent corroboration from the same source network:
+  Test-NetConnection <standalone-server> -Port 22:   TcpTestSucceeded=False
+  Test-NetConnection <standalone-server> -Port 8883: TcpTestSucceeded=False
+  ssh -o BatchMode=yes -o ConnectTimeout=8 root@<standalone-server>: connection timed out
+
+Interpretation: no tested TCP service responded from this external network. Because -Pn skips host discovery and the result is filtered/no-response, this does not by itself distinguish firewall filtering from an unreachable host or a network-path restriction. It is not evidence of a successful VPN-only SSH login. A full TCP scan and eventual retest from a working administrative path remain separate checks.

@@ -1,0 +1,10 @@
+# Standalone WireGuard peer -> address -> latest handshake, 25 Nov 2026
+# Raw sources (public keys only; no private material):
+#   wg-allowed-ips-2026-11-25.txt  = `wg show wg0 allowed-ips` on the server (~21:55 CET)
+#   vpn-break-szczecin-2026-11-25/server-simulator-restore-and-handshakes.log = `wg show wg0 latest-handshakes`
+# key                                           address         member          latest handshake (CET)
+oTjL3axc9dbRnIOQzKnIWXkgjVGywRl7IjJ7OxARGgg=	10.66.0.10/32	Jeslito         2026-11-25 12:57:47
+0LqBgSy+asP4rzlMPttg2ZZD5I9yLAE942/b+Ydvd1M=	10.66.0.12/32	qwerty_l3y      2026-11-25 16:41:04
+ywsxkPjLONDKGGnZFMnnrrd0lnw6sDJPGcwqFcwFmBE=	10.66.0.21/32	Mykyta          2026-11-25 17:15:27
+sXQ8bEwtI7Yd4QbtWhj9K0oJ/WjLhfbEszMxbHvDcWA=	10.66.0.22/32	Darek laptop    2026-11-25 21:07:23
+# Exactly four peers are configured; no unknown key.

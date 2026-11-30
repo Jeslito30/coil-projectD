@@ -1,0 +1,11 @@
+# External Nmap 7.99 scan, 30 Nov 2026 21:43 CET; only the public server address is redacted.
+# Command: nmap -Pn -sU -p 51820 --reason <standalone-server>
+Nmap scan report for <standalone-server>
+Host is up, received user-set.
+
+PORT      STATE         SERVICE REASON
+51820/udp open|filtered unknown no-response
+
+# Nmap done at Mon Nov 30 21:43:17 2026 -- 1 IP address (1 host up) scanned in 2.89 seconds
+# Interpretation: open|filtered/no-response does not distinguish an open UDP port from a filtered one.
+# WireGuard normally does not reply to an unauthenticated probe; a real handshake is separate evidence.

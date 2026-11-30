@@ -1,0 +1,11 @@
+# External Nmap 7.99 full-TCP attempt, 30 Nov 2026 21:55:55–22:05:56 CET.
+# Only the public server address is redacted.
+# Command: nmap -Pn -p- -T4 --max-retries 2 --host-timeout 10m --reason <standalone-server>
+Nmap scan report for <standalone-server>
+Host is up, received user-set (0.025s latency).
+Skipping host <standalone-server> due to host timeout
+# Nmap done at Mon Nov 30 22:05:56 2026 -- 1 IP address (1 host up) scanned in 600.81 seconds
+
+Result: INCOMPLETE. The 10-minute host timeout expired and Nmap skipped the host.
+This file is not evidence that all 65,535 TCP ports were checked and contains no all-port exposure conclusion.
+The separately completed key-port TCP scan and UDP scan remain the usable external evidence for 30 Nov.
