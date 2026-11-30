@@ -104,5 +104,13 @@ run_case badvar 1 --compose-file /opt/L/docker-compose.yml --env-file /opt/L/.en
 check "badvar: names the missing variable" grep -q "INFLUX_TOKEN is missing" "$TMP/out-badvar.log"
 check "badvar: nothing started" test ! -s "$TMP/docker-badvar.log"
 
+# 4. The reusable isolated drill must retain its safety and no-intervention properties.
+DRILL="$REPO/tests/restore/isolated-functional-drill.sh"
+check "drill: valid shell syntax" bash -n "$DRILL"
+check "drill: uses the Mosquitto-aware credential checker" grep -q 'check_mosquitto_passwd.py' "$DRILL"
+check "drill: no crypt check or password realignment" bash -c "! grep -E 'import crypt|mosquitto_passwd[[:space:]]+-b' '$DRILL'"
+check "drill: no hardcoded historical snapshot date" bash -c "! grep -q '2026-11-24' '$DRILL'"
+check "drill: no WireGuard activation" bash -c "! grep -E 'wg-quick|wg[[:space:]]+set' '$DRILL'"
+
 echo "restore layouts: $PASS passed, $FAIL failed"
 [[ "$FAIL" == 0 ]]

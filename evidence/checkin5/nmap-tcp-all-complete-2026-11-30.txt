@@ -1,0 +1,22 @@
+# External Nmap 7.99 full TCP SYN scan, 30 Nov 2026 22:20:18–22:22:31 CET.
+# Only the public server address is redacted.
+# Command: nmap -Pn -p- -T4 --min-rate 1000 --max-retries 1 --reason <standalone-server>
+Nmap scan report for <standalone-server>
+Host is up, received user-set (0.061s latency).
+Not shown: 65532 filtered tcp ports (no-response)
+PORT     STATE  SERVICE  REASON
+22/tcp   open   ssh      syn-ack ttl 48
+113/tcp  closed ident    reset ttl 55
+1720/tcp open   h323q931 syn-ack ttl 62
+
+# Nmap done at Mon Nov 30 22:22:31 2026 -- 1 IP address (1 host up) scanned in 132.57 seconds
+
+Result: COMPLETE all-port scan at the stated time, with one retry and a controlled minimum rate.
+The service labels are Nmap's port-number conventions, not proof of the applications behind the ports.
+The unexpected 1720/tcp response requires server-side listener/firewall identification.
+
+Immediate corroboration at approximately 22:23 CET produced a different result:
+- Nmap -Pn -sT -p 22,113,1720 -T4 --max-retries 1 --reason: all three ports filtered/no-response.
+- Independent TcpClient connections to public 22 and 1720 both failed with an 8-second timeout.
+
+This discrepancy may reflect transient reachability, rate limiting or filtering; the evidence does not establish a stable externally reachable service on 22 or 1720. Do not describe the host as satisfying "only WireGuard open". Preserve this result together with the earlier incomplete attempt and the completed key-port scan.

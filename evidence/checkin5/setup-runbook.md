@@ -29,7 +29,7 @@ The running standalone stack uses **new secrets and WireGuard keys** and an inde
 - a new Ubuntu/Debian server with working root SSH access;
 - a second terminal session to confirm that the firewall does not lock out SSH;
 - Jeslito's root access to Contabo, where `/etc/projectd/backup.env` and `/etc/projectd/restic.env` (repository, password and B2 keys) are stored;
-- a recovery path that does not depend on SSH: the provider's VNC console and a **tested** local root password (verified for this VPS on 25 Nov: noVNC reaches the login prompt);
+- a recovery path that does not depend on SSH: the provider's VNC console and a **tested** local root password ([verified for this VPS on 25 Nov](vnc-console-2026-11-25.png): noVNC reaches the login prompt);
 - access to the B2 bucket and the restic password;
 - the new server address and a working SSH key;
 - the project repository, including the deployment and backup READMEs.
@@ -72,7 +72,7 @@ The script:
 
 Published Docker container ports can bypass UFW. After starting services, inspect `docker ps`, `ss -lntup`, and actual external reachability. The repository test `tests/security/firewall-netns-test.sh` requires `socat` and `iproute2`.
 
-> **If SSH will be restricted to the VPN** (task 10, "only the WireGuard port open"), keep this order: bring up WireGuard (section 4) and connect a client; open a second session with `ssh root@10.66.0.1`; log in once through the VNC console with the root password; only then add `ufw allow in on wg0 to any port 22 proto tcp` and delete the public `22/tcp` rules (IPv4 and IPv6). Roll back from the console with `ufw allow 22/tcp`. Until this is done and an external scan is recorded, public key-only SSH is a documented exception.
+> **VPN-only SSH was completed on 30 Nov.** The safe order is: activate WireGuard, verify a real `ssh root@10.66.0.1` login and VNC recovery, add `ufw allow in on wg0 to any port 22 proto tcp`, delete the general public `22/tcp` IPv4/IPv6 rules, then prove a second independent VPN login while retaining the first session. Rollback is `ufw allow 22/tcp`. The [closure record](vpn-only-ssh-2026-11-30.txt) contains the final UFW rules and `SSH_VPN_SECOND_OK`. A [post-change all-port scan](nmap-tcp-all-vpn-ssh-2026-11-30.txt) found public 22 filtered, 113 closed, 1720 open and 65,533 filtered in 133.15 s. Server checks found no 1720 listener, firewall rule or Docker publishing; the external 1720 response remains an explicitly open external/provider question. Do not claim the literal "only WireGuard open" condition while Nmap reports 1720.
 
 ## 4. Install Docker and WireGuard
 
@@ -179,7 +179,19 @@ systemctl enable --now wg-quick@wg0
 wg show wg0
 ```
 
-For the standalone functional drill, leave `/etc/wireguard` unchanged and use the isolated-Compose procedure below. The 25 Nov drill followed these stages (see [drill log](functional-restore-2026-11-25/functional-drill.log)): (1) `restic restore` into `/srv/projectd-restore` with mode `700 root:root`; (2) select the restored deployment's Compose file under `extra/opt/COIL_Checkin2_Contabo_Starter/`; (3) run it as project `projectd-restore-drill` with an override that removes every published port and starts no WireGuard; (4) native `influx restore --full` from the restored InfluxDB archive; (5) copy the restored Grafana and Mosquitto data into the drill volumes; (6) start Mosquitto, Telegraf and Grafana; (7) checks: Grafana `/api/health`, dashboard and alert-rule inventory, newest reading per city, one new reading through MQTT TLS → Telegraf → InfluxDB; (8) `docker compose -p projectd-restore-drill down -v --remove-orphans` and `rm -rf /srv/projectd-restore`. **The operator script that ran these stages is not yet in the repository**; until it is added, a new operator must rebuild it from this list and the log. Locate the restored project directory and follow its deployment and backup READMEs. Do not blindly start every Compose file: inspect variables, volumes, ports, Compose project name, and network names first. Before changing a running Contabo stack, use read-only `deployment/contabo/reconcile_check.py`.
+For the standalone functional drill, leave `/etc/wireguard` unchanged and use the isolated-Compose procedure below. The 25 Nov drill followed these stages (see [drill log](functional-restore-2026-11-25/functional-drill.log)): (1) `restic restore` into `/srv/projectd-restore` with mode `700 root:root`; (2) select the restored deployment's Compose file under `extra/opt/COIL_Checkin2_Contabo_Starter/`; (3) run it as project `projectd-restore-drill` with an override that removes every published port and starts no WireGuard; (4) native `influx restore --full` from the restored InfluxDB archive; (5) copy the restored Grafana and Mosquitto data into the drill volumes; (6) start Mosquitto, Telegraf and Grafana; (7) checks: Grafana `/api/health`, dashboard and alert-rule inventory, newest reading per city, one new reading through MQTT TLS → Telegraf → InfluxDB; (8) `docker compose -p projectd-restore-drill down -v --remove-orphans` and `rm -rf /srv/projectd-restore`.
+
+The reusable operator is now included as [tests/restore/isolated-functional-drill.sh](../../tests/restore/isolated-functional-drill.sh). After completing section 6, run it from the repository on the standalone server:
+
+```bash
+cd /opt/coil-projectD
+RESTORE_ROOT=/srv/projectd-restore \
+BACKUP_CONFIG=/etc/projectd/backup.env \
+RESTORE_RESULT=/root/projectd-evidence/restore-result.txt \
+  bash tests/restore/isolated-functional-drill.sh
+```
+
+It uses a fixed, separate Compose project, refuses published ports and WireGuard activation, verifies restored Mosquitto credentials with `check_mosquitto_passwd.py`, and **stops on any mismatch instead of realigning passwords**. It writes a new timestamped evidence directory under `/root/projectd-evidence/` and removes the isolated stack and restored secrets after a completed drill. This operator was added after the 25 Nov run: its inclusion does not change that run's documented intervention or constitute a new clean-pass result. Locate the restored project directory and follow its deployment and backup READMEs. Do not blindly start every Compose file: inspect variables, volumes, ports, Compose project name, and network names first. Before changing a running Contabo stack, use read-only `deployment/contabo/reconcile_check.py`.
 
 Minimum standalone validation (run on the server: `127.0.0.1:13000` and `:18088` are the loopback ports; team members use `10.66.0.1:3000` and `:8088` through the VPN):
 
@@ -299,7 +311,7 @@ These values are Telegraf processing time minus source timestamps, not ping. Neg
 
 | Item | Minimum evidence | Status |
 | --- | --- | --- |
-| Firewall | log, `ufw status`, second SSH session, rule test | **Live policy enabled and matched `--check`; 31/31 isolated tests passed.** Post-enable VPN connectivity to MQTT, Grafana and dashboard was verified. |
+| Firewall | log, `ufw status`, second SSH session, rule test | **Complete for the host and VPN-only SSH on 30 Nov.** Live policy matched `--check`; 31/31 isolated tests passed. Public SSH IPv4/IPv6 rules were removed, `wg0` rules retained, two real VPN logins succeeded and applications remained healthy ([closure record](vpn-only-ssh-2026-11-30.txt)). [Post-change full TCP](nmap-tcp-all-vpn-ssh-2026-11-30.txt): public 22 filtered, 113 closed, 1720 open, 65,533 filtered. No host listener/rule explains 1720; external attribution remains open and "only WireGuard open" is not claimed. |
 | Updates | apt log, reboot, and new SSH session | Completed on 22 November |
 | Docker and stack | Compose status, health checks, 6/6 sensors | Complete; `redeploy-b0414de.txt`; final post-test health also recorded |
 | Repository tests | Ubuntu result without skips | Current `cacdbcb`: 58 unit + 18 restore-layout + 28 firewall-netns checks passed; compile, shell, JSON/YAML and Compose also passed (`ubuntu-regression-cacdbcb.log`). Updated qwerty policy separately passed 31/31 on 25 Nov. Earlier baseline: 56/56 |

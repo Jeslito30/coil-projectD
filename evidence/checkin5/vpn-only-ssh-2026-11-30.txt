@@ -1,0 +1,33 @@
+VPN-only SSH closure — 30 Nov 2026, Europe/Warsaw
+Source: operator-pasted server output and two real PowerShell SSH sessions.
+
+Initial server-side checks:
+- sshd listened on 0.0.0.0:22 and [::]:22.
+- WireGuard UDP 51820 was listening.
+- No listener was present on 1720/tcp.
+- nftables output contained no 1720 rule.
+- Docker published MQTT TLS, Grafana and Team Dashboard only on 10.66.0.1 or loopback; InfluxDB had no host port mapping.
+- UFW initially allowed public 22/tcp and public 51820/udp over IPv4 and IPv6.
+
+Firewall commands executed by root:
+  ufw allow in on wg0 to any port 22 proto tcp comment 'SSH over WireGuard'
+  ufw --force delete allow 22/tcp
+  ufw status numbered
+
+Result:
+Status: active
+  51820/udp           ALLOW IN Anywhere       # WireGuard
+  22/tcp on wg0       ALLOW IN Anywhere       # SSH over WireGuard
+  51820/udp (v6)      ALLOW IN Anywhere (v6)  # WireGuard
+  22/tcp (v6) on wg0  ALLOW IN Anywhere (v6)  # SSH over WireGuard
+
+The general public 22/tcp IPv4 and IPv6 rules were deleted. The first root session remained open during the change.
+A second, independent PowerShell session then ran ssh root@10.66.0.1, authenticated successfully and printed:
+  SSH_VPN_SECOND_OK
+
+Post-change independent local checks:
+- Test-NetConnection 10.66.0.1 -Port 22: TcpTestSucceeded=True, SourceAddress=10.66.0.22.
+- Grafana through VPN: database=ok, version=12.1.10.
+- Team Dashboard through VPN: healthz=ok.
+
+Conclusion: VPN-only SSH administration is verified. The earlier Nmap 1720/tcp SYN response has no corresponding server listener or firewall rule; retain it as a non-reproduced external observation, not as an identified Project D service. An external post-change Nmap scan is recorded separately.

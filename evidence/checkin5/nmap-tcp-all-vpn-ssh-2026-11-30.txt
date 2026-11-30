@@ -1,0 +1,19 @@
+# External Nmap 7.99 full TCP SYN scan after VPN-only SSH closure, 30 Nov 2026 22:31 CET.
+# Only the public server address is redacted.
+# Command: nmap -Pn -p- -T4 --min-rate 1000 --max-retries 1 --reason <standalone-server>
+Warning: <standalone-server> giving up on port because retransmission cap hit (1).
+Nmap scan report for <standalone-server>
+Host is up, received user-set (0.026s latency).
+Not shown: 65533 filtered tcp ports (no-response)
+PORT     STATE  SERVICE  REASON
+113/tcp  closed ident    reset ttl 55
+1720/tcp open   h323q931 syn-ack ttl 62
+
+# Nmap done -- 1 IP address scanned in 133.15 seconds
+
+Interpretation:
+- Public 22/tcp is filtered after the UFW change; VPN SSH is separately confirmed by two real logins.
+- The complete scan covers all 65,535 TCP ports with one retry and a controlled minimum rate.
+- No process listens on 1720/tcp on the server and no nftables rule references 1720. Docker does not publish it.
+- Therefore the repeated external 1720 syn-ack is not evidence of a Project D listener. Its source is unexplained by the host configuration and may be outside the host; a provider/external-path follow-up is required to attribute it.
+- The literal claim "only WireGuard is open" is not used, because this external scan still reports 1720 open. The verified host configuration exposes SSH only through wg0 and WireGuard publicly.
